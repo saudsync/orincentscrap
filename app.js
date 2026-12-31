@@ -9,16 +9,18 @@ $("paste").onclick = async () => {
 
 $("form").onsubmit = async e => {
   e.preventDefault();
+  const type = e.submitter?.value || "video";
+  const buttons = $("form").querySelectorAll("button[value]");
   const links = $("urls").value.split(/\s+/).filter(u => u.startsWith("http")).slice(0, 5);
   if (!links.length) return $("status").textContent = "Paste a link that starts with https://";
-  $("go").disabled = true;
+  buttons.forEach(b => b.disabled = true);
   $("results").replaceChildren();
   for (const [i, link] of links.entries()) {
     $("status").textContent = `Checking link ${i + 1} of ${links.length}...`;
     const card = el("article", { className: "item" });
     card.append(el("p", { textContent: link }));
     try {
-      const res = await fetch(`${WORKER_URL}/api/extract?url=${encodeURIComponent(link)}`);
+      const res = await fetch(`${WORKER_URL}/api/extract?url=${encodeURIComponent(link)}&type=${type}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       data.media.forEach(m => card.append(render(m)));
@@ -27,8 +29,8 @@ $("form").onsubmit = async e => {
     }
     $("results").append(card);
   }
-  $("status").textContent = "Done.";
-  $("go").disabled = false;
+  $("status").textContent = "Done. Tap a quality below to save the file.";
+  buttons.forEach(b => b.disabled = false);
 };
 
 function render(m) {
