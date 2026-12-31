@@ -6,7 +6,7 @@ because browsers block a static site from doing that itself.
 ## 1. Deploy the Worker
 1. Sign in at dash.cloudflare.com > Workers & Pages > Create a Worker.
 2. Name it `orincentscrap`, deploy, then Edit code.
-3. Replace the code with `orincentscrap-single.js` (supplied separately) and Deploy.
+3. Replace the code with `worker/worker.js` and Deploy.
 4. Copy the workers.dev address into `config.js`.
 
 ## 2. Deploy the website
