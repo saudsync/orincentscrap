@@ -9,7 +9,6 @@ $("paste").onclick = async () => {
 
 $("form").onsubmit = async e => {
   e.preventDefault();
-  const type = e.submitter?.value || "video";
   const buttons = $("form").querySelectorAll("button[value]");
   const links = $("urls").value.split(/\s+/).filter(u => u.startsWith("http")).slice(0, 5);
   if (!links.length) return $("status").textContent = "Paste a link that starts with https://";
@@ -20,7 +19,7 @@ $("form").onsubmit = async e => {
     const card = el("article", { className: "item" });
     card.append(el("p", { textContent: link }));
     try {
-      const res = await fetch(`${WORKER_URL}/api/extract?url=${encodeURIComponent(link)}&type=${type}`);
+      const res = await fetch(`${WORKER_URL}/api/extract?url=${encodeURIComponent(link)}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       data.media.forEach(m => card.append(render(m)));
