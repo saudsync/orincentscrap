@@ -25,3 +25,8 @@ button:disabled{opacity:.6}
 .versions{display:flex;flex-wrap:wrap;gap:8px}
 footer{color:var(--soft);font-size:.85rem;border-top:1px solid var(--line);margin-top:40px}
 footer a{margin-right:14px}
+.info{margin-top:32px}
+details{border-bottom:1px solid var(--line);padding:10px 0}
+summary{font-weight:600;cursor:pointer}
+.support{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--soft)}
+.coffee{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:var(--road);color:#102a2c;font-weight:600;text-decoration:none}
