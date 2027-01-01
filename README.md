@@ -6,7 +6,7 @@ Download public photos and videos by link. https://orincentscrap.sbs
 
     index.html, *.html     pages (generated, served by GitHub Pages)
     downloaders/           one page per platform (generated)
-    assets/css, assets/js  design and browser code (config.js holds the Worker address)
+    assets/                design, icons and browser code (js/config.js holds the Worker address)
     tools/build.py         edit page text here, then run it
     worker/src/            Cloudflare Worker, one file per platform
     worker/dist/worker.js  the same Worker as a single file, for dashboard pasting
