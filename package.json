@@ -1,0 +1,10 @@
+{
+  "name": "orincentscrap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pages": "python3 tools/build.py",
+    "bundle": "npx esbuild worker/src/index.js --bundle --format=esm --outfile=worker/dist/worker.js",
+    "test": "node --test tests/worker.test.js"
+  }
+}
