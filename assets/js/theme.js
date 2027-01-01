@@ -1,11 +1,25 @@
 (() => {
   const root = document.documentElement;
-  try { const saved = localStorage.getItem("theme"); if (saved) root.dataset.theme = saved; } catch {}
+  // Light unless the visitor has chosen dark with the theme button.
+  try { if (localStorage.getItem("theme") === "dark") root.dataset.theme = "dark"; } catch {}
   addEventListener("DOMContentLoaded", () => {
-    document.getElementById("theme").onclick = () => {
-      const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-      root.dataset.theme = dark ? "light" : "dark";
-      try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+    const $ = id => document.getElementById(id);
+    $("theme").onclick = () => {
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch {}
+    };
+    const drawer = $("drawer");
+    $("menu").onclick = () => drawer.showModal();
+    $("close").onclick = () => drawer.close();
+    drawer.onclick = e => { if (e.target === drawer) drawer.close(); };
+    matchMedia("(min-width: 961px)").addEventListener("change", e => { if (e.matches) drawer.close(); });
+    $("share").onclick = async () => {
+      const url = "https://orincentscrap.sbs/";
+      try {
+        if (navigator.share) await navigator.share({ title: "Orincentscrap", url });
+        else { await navigator.clipboard.writeText(url); $("share").textContent = "Link copied"; }
+      } catch {}
     };
     // Show the extra platforms only when the Worker says its server is switched on.
     if (typeof WORKER_URL !== "undefined" && document.querySelector("[data-server],[data-server-off]")) {
