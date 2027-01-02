@@ -32,7 +32,7 @@
 .panel .send:disabled{opacity:.5;cursor:not-allowed}
 .panel .send{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;border:0;border-radius:16px;padding:16px;background:var(--accent);color:var(--on-accent);font:600 1.05rem "Public Sans",sans-serif;cursor:pointer}
 .info{background:#2440ff;border-color:#2440ff;color:#fff}.info p{color:#dfe3ff}
-.info a{color:#fff;font-weight:600;font-size:1.05rem;text-decoration:none;overflow-wrap:anywhere}
+.info a,.info strong{color:#fff;font-weight:600;font-size:.95rem;text-decoration:none;overflow-wrap:anywhere}
 .row{display:flex;gap:16px;align-items:center;margin-top:20px}
 .row i{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:50%;background:#ffffff26}
 .row small{display:block;color:#dfe3ff}
@@ -55,13 +55,15 @@
 <section class="panel">
 <h2>Send us a <mark>message</mark></h2>
 <p>Include the link and the error message you saw, so we can check it.</p>
-<form id="contact">
-<label for="name">Name</label><input id="name" name="name" placeholder="Your name" autocomplete="name">
-<label for="email">Email</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email">
+<form id="contact" action="https://api.web3forms.com/submit" method="POST">
+<input type="hidden" name="access_key" value="d598d685-a37e-4a1a-b116-27e1c5fc265f">
+<input type="hidden" name="from_name" value="Orincentscrap contact form">
+<label for="name">Name</label><input id="name" name="name" placeholder="Your name" autocomplete="name" required>
+<label for="email">Email</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
 <label for="subject">Subject</label><input id="subject" name="subject" placeholder="What's it about?" required>
 <label for="message">Message</label><textarea id="message" name="message" placeholder="Paste the link that won't download, or tell us what happened" required></textarea>
-<input class="trap" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
-<p id="note">By clicking Send, you agree to our <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
+<input class="trap" type="checkbox" name="botcheck" tabindex="-1" aria-hidden="true">
+<p id="note">By clicking Send, you agree to our <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a>. Messages are delivered by Web3Forms.</p>
 <button class="send" id="send"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10.5l7 3 3 7z M10 13.5L21 3"/></svg><span>Send Message</span></button>
 <p id="result" role="status"></p>
 </form>
@@ -70,49 +72,33 @@
 <section class="panel info">
 <h2>Contact information</h2>
 <p>Prefer to reach us directly? Here's where to find us.</p>
-<div class="row" id="mailrow" hidden><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 7l9 6 9-6"/></svg></i><div><small>Email</small><a href="#"></a></div></div>
+<div class="row"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 7l9 6 9-6"/></svg></i><div><small>Email</small><a href="mailto:algorithmsarchitecture@gmail.com">algorithmsarchitecture@gmail.com</a></div></div>
+<div class="row"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.800 12 21 12 21z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></i><div><small>Address</small><strong>Tarodi, Nagpur, Maharashtra, India</strong></div></div>
 <div class="row"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c-6 6-6 12 0 18 6-6 6-12 0-18"/></svg></i><div><small>Website</small><a href="https://orincentscrap.sbs/">orincentscrap.sbs</a></div></div>
 </section>
 </div>
 </main>
 <script>
 (() => {
-  // Your email address goes between the quotes. Messages are then emailed to you.
-  const CONTACT_EMAIL = "";
-  const $ = id => document.getElementById(id);
-  const form = $("contact");
-  if (CONTACT_EMAIL) {
-    $("name").required = $("email").required = true;
-    $("mailrow").hidden = false;
-    const link = $("mailrow").querySelector("a");
-    link.textContent = CONTACT_EMAIL;
-    link.href = "mailto:" + CONTACT_EMAIL;
-    $("note").append(" Your message is delivered to us by FormSubmit.");
-  } else {
-    $("note").textContent = "The message form isn't switched on yet.";
-    $("send").disabled = true;
-  }
+  const form = document.getElementById("contact");
+  const button = document.getElementById("send");
+  const result = document.getElementById("result");
+  // Sends in the background. Without JavaScript the form still posts normally.
   form.onsubmit = async e => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    if (data._honey) return;
-    if (!CONTACT_EMAIL) return;
-    $("send").disabled = true;
-    $("result").textContent = "Sending...";
+    const data = new FormData(form);
+    button.disabled = true;
+    result.textContent = "Sending...";
     try {
-      const res = await fetch("https://formsubmit.co/ajax/" + CONTACT_EMAIL, {
-        method: "POST", referrerPolicy: "origin",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ ...data, _subject: "Orincentscrap: " + data.subject })
-      });
+      const res = await fetch(form.action, { method: "POST", headers: { Accept: "application/json" }, body: data, referrerPolicy: "origin" });
       const reply = await res.json();
-      if (!res.ok || String(reply.success) !== "true") throw new Error();
+      if (!res.ok || !reply.success) throw new Error();
       form.reset();
-      $("result").textContent = "Thanks. Your message has been sent.";
+      result.textContent = "Thanks. Your message has been sent.";
     } catch {
-      $("result").textContent = "The message couldn't be sent. Please email " + CONTACT_EMAIL + " instead.";
+      result.textContent = "The message couldn't be sent. Please email algorithmsarchitecture@gmail.com instead.";
     }
-    $("send").disabled = false;
+    button.disabled = false;
   };
 })();
 </script>
