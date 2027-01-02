@@ -111,3 +111,21 @@ test("download sends an attachment", async () => {
   mock(() => new Response("x", { headers: { "content-type": "video/mp4" } }));
   assert.match((await call("/api/download?url=https://video.twimg.com/a.mp4")).headers.get("content-disposition"), /attachment/);
 });
+
+test("Pinterest still works when both data sources are blocked", async () => {
+  const run = html => {
+    mock(u => u.pathname.startsWith("/resource/") || u.hostname === "widgets.pinterest.com" ? new Response("no", { status: 403 })
+      : u.hostname.endsWith("pinterest.com") ? new Response(html)
+      : file(u.pathname.endsWith(".mp4") ? "video/mp4" : "image/jpeg"));
+    return extract("https://www.pinterest.com/pin/1/");
+  };
+  const photo = await run('<meta property="og:image" content="https://i.pinimg.com/736x/a/b.jpg">');
+  assert.equal(photo.body.media[0].versions[0].url, "https://i.pinimg.com/originals/a/b.jpg");
+  const clip = await run('<script>{"@type":"VideoObject","contentUrl":"https://v1.pinimg.com/videos/iht/hls/a.m3u8"}</script>');
+  assert.equal(clip.body.media[0].type, "video");
+});
+
+test("Bluesky photos are requested as JPG", async () => {
+  bsky({ embed: { images: [{ fullsize: "https://cdn.bsky.app/img/feed_fullsize/plain/did/cid", thumb: "https://cdn.bsky.app/t" }] } });
+  assert.match((await extract("https://bsky.app/profile/a.bsky.social/post/xyz")).body.media[0].versions[0].url, /cid@jpeg$/);
+});
