@@ -46,11 +46,34 @@ function render(m) {
     box.append(view);
   }
   const row = el("p", { className: "versions" });
-  m.versions.forEach(v => row.append(el("a", {
-    className: "btn",
-    textContent: v.label + size(v.bytes),
-    href: fromServer || v.direct ? v.url : `${WORKER_URL}/api/download?url=${encodeURIComponent(v.url)}`
-  })));
+  m.versions.forEach(v => {
+    const link = el("a", {
+      className: "btn",
+      textContent: v.label + size(v.bytes),
+      href: fromServer || v.direct ? v.url : `${WORKER_URL}/api/download?url=${encodeURIComponent(v.url)}`
+    });
+    if (v.save) link.onclick = e => save(e, link, v.url);
+    row.append(link);
+  });
   box.append(row);
   return box;
+}
+
+// Download inside the browser, then save. Falls back to the normal link if that fails.
+async function save(event, link, url) {
+  event.preventDefault();
+  const label = link.textContent;
+  link.textContent = "Downloading...";
+  link.onclick = e => e.preventDefault();
+  try {
+    const res = await fetch(url, { referrerPolicy: "no-referrer" });
+    if (!res.ok) throw new Error();
+    const file = URL.createObjectURL(new Blob([await res.blob()], { type: "video/mp4" }));
+    el("a", { href: file, download: `orincentscrap-${Date.now()}.mp4` }).click();
+    setTimeout(() => URL.revokeObjectURL(file), 60000);
+  } catch {
+    location.href = link.href;
+  }
+  link.textContent = label;
+  link.onclick = e => save(e, link, url);
 }
