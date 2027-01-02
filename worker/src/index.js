@@ -14,7 +14,7 @@ const ROUTES = [
   [/^(www\.)?streamable\.com$/, streamable],
   [SERVER_HOSTS, server],
 ];
-const VERSION = "v5";
+const VERSION = "v6";
 const GOOGLE_PAGE = /^(maps\.app\.goo\.gl|goo\.gl|(www\.|maps\.)?google\.(com|co\.in)|consent\.google\.com)$/;
 const GOOGLE_MEDIA = /(^|\.)(googleusercontent\.com|ggpht\.com|googlevideo\.com)$/;
 const DOWNLOAD_HOSTS = [/^(video|pbs)\.twimg\.com$/, /^[a-z0-9-]+\.pinimg\.com$/, BLUESKY_MEDIA, STREAMABLE_MEDIA];
