@@ -23,14 +23,32 @@ test("Google Maps video link still works", async () => {
   assert.deepEqual(body.media[0].versions.map(v => v.label), ["Original", "720p"]);
 });
 
-test("X video asks as Googlebot", async () => {
-  mock((u, init) => {
-    if (u.hostname !== "cdn.syndication.twimg.com") return file("video/mp4");
-    assert.equal(init.headers["User-Agent"], "Googlebot");
-    return Response.json({ mediaDetails: [{ type: "video", video_info: { variants: [{ content_type: "video/mp4", bitrate: 1, url: "https://video.twimg.com/a/vid/1280x720/a.mp4" }] } }] });
+test("X falls back between sources", async () => {
+  mock(u => {
+    if (u.hostname === "api.fxtwitter.com") return new Response("no", { status: 403 });
+    if (u.hostname === "api.vxtwitter.com") return Response.json({ media_extended: [{ type: "video", url: "https://video.twimg.com/a/vid/1280x720/a.mp4" }] });
+    return file("video/mp4");
   });
-  const { body } = await extract("https://x.com/a/status/1234567890");
-  assert.equal(body.media[0].versions[0].label, "720p");
+  assert.equal((await extract("https://x.com/a/status/1234567890")).body.media[0].versions[0].label, "720p");
+  mock(u => u.hostname === "api.fxtwitter.com"
+    ? Response.json({ code: 200, status: { media: { photos: [{ url: "https://pbs.twimg.com/media/a.jpg?name=orig" }] } } })
+    : file("image/jpeg"));
+  assert.equal((await extract("https://x.com/a/status/1234567890")).body.media[0].versions[0].url, "https://pbs.twimg.com/media/a.jpg?name=orig");
+});
+
+// The exact addresses the two reported Maps links redirect to (cut after the file address).
+test("Google Maps grass-cs links", async () => {
+  for (const [kind, id] of [["2", "AL4_8WiUT_GwqvvYwKDaMerEJ1SdeWRSN_sYHHb"], ["5", "AL4_8WhWOJv-L-gmqvgO2YocEki1JjLjo2DU9g"]]) {
+    const long = `https://www.google.com/maps/place/Great+Mosque+of+Xi'an/data=!3m4!1e${kind}!3m2!2e10!6shttps:%2F%2Flh3.googleusercontent.com%2Fgrass-cs%2F${id}=w640-h800-n-k-no!4m7`;
+    mock(u => {
+      if (u.hostname === "maps.app.goo.gl") return new Response(null, { status: 302, headers: { location: long } });
+      if (u.hostname === "www.google.com") return new Response("ok");
+      assert.ok(u.pathname.startsWith(`/grass-cs/${id}=`));
+      return file(kind === "5" && /=(dv|m22)$/.test(u.pathname) ? "video/mp4" : "image/jpeg");
+    });
+    const { body } = await extract("https://maps.app.goo.gl/test");
+    assert.equal(body.media[0].type, kind === "5" ? "video" : "photo");
+  }
 });
 
 const bsky = embed => mock(u => {
@@ -52,6 +70,7 @@ test("Bluesky photo and video", async () => {
 test("Pinterest photo, MP4 video and stream-only video", async () => {
   const run = data => {
     mock(u => u.pathname.startsWith("/resource/") ? pin(data)
+      : u.hostname === "widgets.pinterest.com" ? Response.json({ data: [data] })
       : u.hostname.endsWith("pinterest.com") ? new Response("ok")
       : file(u.pathname.endsWith(".mp4") ? "video/mp4" : "image/jpeg"));
     return extract("https://www.pinterest.com/pin/1/");
