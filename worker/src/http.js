@@ -18,9 +18,9 @@ export async function safeFetch(url, hosts, init = {}) {
   throw new Error("Too many redirects.");
 }
 
-export async function getJson(url, hosts) {
-  const { res } = await safeFetch(url, hosts, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new Error("This post is private, deleted or temporarily unavailable.");
+export async function getJson(url, hosts, headers = {}) {
+  const { res } = await safeFetch(url, hosts, { headers: { Accept: "application/json", ...headers } });
+  if (!res.ok) throw new Error(`This post is private, deleted or temporarily unavailable. (${new URL(url).hostname} answered ${res.status})`);
   return res.json();
 }
 
@@ -31,7 +31,7 @@ export async function probe(label, url, hosts, headers = {}) {
     await res.body?.cancel();
     if (!res.ok) return null;
     const type = res.headers.get("content-type") || "";
-    const total = res.headers.get("content-range")?.split("/")[1] || res.headers.get("content-length");
+    const total = res.headers.get("content-range")?.split("/")[1] || (res.status === 200 && res.headers.get("content-length"));
     return { label, url, type, bytes: Number(total) || 0 };
   } catch { return null; }
 }
