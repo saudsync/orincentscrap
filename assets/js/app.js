@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-const size = b => b ? ` (${(b / 1048576).toFixed(1)} MB)` : "";
+const size = b => !b ? "" : b < 1048576 ? ` (${Math.max(1, Math.round(b / 1024))} KB)` : ` (${(b / 1048576).toFixed(1)} MB)`;
 
 $("paste").onclick = async () => {
   try { $("urls").value = await navigator.clipboard.readText(); }
@@ -49,7 +49,7 @@ function render(m) {
   m.versions.forEach(v => row.append(el("a", {
     className: "btn",
     textContent: v.label + size(v.bytes),
-    href: fromServer ? v.url : `${WORKER_URL}/api/download?url=${encodeURIComponent(v.url)}`
+    href: fromServer || v.direct ? v.url : `${WORKER_URL}/api/download?url=${encodeURIComponent(v.url)}`
   })));
   box.append(row);
   return box;
