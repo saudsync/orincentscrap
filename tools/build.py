@@ -2,7 +2,7 @@
 import html, json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SITE, DATE = "https://orincentscrap.sbs", "2027-01-01"
+SITE, DATE = "https://orincentscrap.sbs", "2027-01-02"
 
 # slug, name, dot colour, needs server, example link, what you get, how to copy the link
 PLATFORMS = [
@@ -179,7 +179,7 @@ def site_cards():
 RESULTS = '<div class="wrap"><div id="results" aria-live="polite"></div></div>'
 
 home = f'''<div class="wrap hero"><div>
-<p class="pill"><b>Free</b> photo and video downloader</p>
+<p class="pill"><b>Free</b> social photo and video downloader</p>
 <h1>Found it online? <mark>Save a copy.</mark></h1>
 <p class="lead">Paste the link to a public photo or video from Google Maps, X, Bluesky, Pinterest or Streamable. Orincentscrap finds the file, shows a preview and lets you choose the quality to save. No account, and no watermark added by us.</p>
 {form("Paste your link")}
@@ -193,18 +193,20 @@ home = f'''<div class="wrap hero"><div>
 <section class="block"><h2>Why choose Orincentscrap?</h2>{features()}</section>
 <section class="block"><h2>Common questions</h2>{faq(FAQ[:5])}<p><a href="/faq.html">Read all questions</a></p></section>
 </div>'''
-page("index.html", "Photo & Video Downloader by Link | Orincentscrap",
-     "Save public photos and videos from Google Maps, X, Bluesky, Pinterest and more by pasting a link. Free, no account.", home, tool=True,
+page("index.html", "Free Social Downloader: Photos & Videos by Link | Orincentscrap",
+     "Free social downloader for Google Maps, X (Twitter), Pinterest, Bluesky and Streamable. Paste a link to save public photos and videos. No sign-up.", home, tool=True,
      schema={"@context": "https://schema.org", "@type": "WebApplication", "name": "Orincentscrap", "url": SITE + "/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
 
 for slug, name, colour, server, example, what, copy in PLATFORMS:
     gets, quality, limits = DETAILS[slug]
+    kind = "Video" if slug in ("streamable", "instagram", "facebook", "reddit", "vimeo", "dailymotion") else "Photo & Video"
+    label = "Twitter / X" if slug == "x" else name
     notice = f'<p class="notice" data-server-off>{name} downloads aren\'t switched on yet. <a href="/supported-sites.html">See what works now</a>.</p>' if server else ""
-    body = f'''<div class="wrap page"><p class="pill">{icon(slug, name, colour)}{name}</p><h1>{name} downloader</h1><p class="lead">Save {what} by pasting a link. {quality}</p>{notice}{form(example)}</div>
+    body = f'''<div class="wrap page"><p class="pill">{icon(slug, name, colour)}{name}</p><h1>{label} {kind.lower().replace("&", "and")} downloader</h1><p class="lead">Save {what} by pasting a link. {quality}</p>{notice}{form(example)}</div>
 {RESULTS}
 <div class="wrap page"><h2>What you can save</h2><p>{gets}</p><h2>Quality and format</h2><p>{quality}</p><h2>What is not supported</h2><p>{limits}</p><h2>How to get the link</h2><p>{copy}</p><h2>Steps</h2>{STEPS}
 <h2>If it doesn't work</h2><p>Check that the link opens one public post. Private, deleted and login only posts can't be read.</p></div>'''
-    page(f"downloaders/{slug}.html", f"{name} Downloader | Orincentscrap", f"Save {what} from {name} by link. Free, no account.", body, tool=True, noindex=server)
+    page(f"downloaders/{slug}.html", f"{label} {kind} Downloader, Free | Orincentscrap", f"Free {label} {kind.lower()} downloader. Paste a link to save {what}. Works on phone and computer, no sign-up.", body, tool=True, noindex=server)
 
 
 def text(path, title, desc, inner, **kw):
