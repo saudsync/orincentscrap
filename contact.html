@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
 <title>Contact | Orincentscrap</title>
 <meta name="description" content="Report a broken link, ask a question or send a removal concern.">
 <link rel="canonical" href="https://orincentscrap.sbs/contact.html">
@@ -78,30 +77,6 @@
 </section>
 </div>
 </main>
-<script>
-(() => {
-  const form = document.getElementById("contact");
-  const button = document.getElementById("send");
-  const result = document.getElementById("result");
-  // Sends in the background. Without JavaScript the form still posts normally.
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const data = new FormData(form);
-    button.disabled = true;
-    result.textContent = "Sending...";
-    try {
-      const res = await fetch(form.action, { method: "POST", headers: { Accept: "application/json" }, body: data, referrerPolicy: "origin" });
-      const reply = await res.json();
-      if (!res.ok || !reply.success) throw new Error();
-      form.reset();
-      result.textContent = "Thanks. Your message has been sent.";
-    } catch {
-      result.textContent = "The message couldn't be sent. Please email algorithmsarchitecture@gmail.com instead.";
-    }
-    button.disabled = false;
-  };
-})();
-</script>
 <footer><div class="wrap"><div class="grid">
 <div><a class="foot-brand" href="/"><img src="/favicon.svg" alt="" width="36" height="36">Orincentscrap</a><p>A free browser tool that turns the link of a public post into a photo or video file you can keep.</p><h3>Share this site</h3><div class="share"><a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Forincentscrap.sbs%2F" target="_blank" rel="noopener" aria-label="Share on Facebook" title="Share on Facebook"><img class="site-icon" src="/assets/img/icons/facebook.webp" alt="" width="24" height="24"></a><a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Forincentscrap.sbs%2F&amp;text=Orincentscrap" target="_blank" rel="noopener" aria-label="Share on X" title="Share on X"><img class="site-icon" src="/assets/img/icons/x.webp" alt="" width="24" height="24"></a><a href="https://www.pinterest.com/pin/create/button/?url=https%3A%2F%2Forincentscrap.sbs%2F&amp;media=https%3A%2F%2Forincentscrap.sbs%2Fog-image.png" target="_blank" rel="noopener" aria-label="Share on Pinterest" title="Share on Pinterest"><img class="site-icon" src="/assets/img/icons/pinterest.webp" alt="" width="24" height="24"></a><a href="https://bsky.app/intent/compose?text=https%3A%2F%2Forincentscrap.sbs%2F" target="_blank" rel="noopener" aria-label="Share on Bluesky" title="Share on Bluesky"><img class="site-icon" src="/assets/img/icons/bluesky.webp" alt="" width="24" height="24"></a><button type="button" id="share">More</button></div></div>
 <div><h3>Downloaders</h3><a href="/downloaders/google-maps.html">Google Maps downloader</a><a href="/downloaders/x.html">X (Twitter) downloader</a><a href="/downloaders/bluesky.html">Bluesky downloader</a><a href="/downloaders/pinterest.html">Pinterest downloader</a><a href="/downloaders/streamable.html">Streamable downloader</a><a href="/downloaders/instagram.html" data-server hidden>Instagram downloader</a><a href="/downloaders/facebook.html" data-server hidden>Facebook downloader</a><a href="/downloaders/reddit.html" data-server hidden>Reddit downloader</a><a href="/downloaders/vimeo.html" data-server hidden>Vimeo downloader</a><a href="/downloaders/dailymotion.html" data-server hidden>Dailymotion downloader</a></div>
