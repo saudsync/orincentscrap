@@ -54,15 +54,14 @@
 <section class="panel">
 <h2>Send us a <mark>message</mark></h2>
 <p>Include the link and the error message you saw, so we can check it.</p>
-<form id="contact" action="https://api.web3forms.com/submit" method="POST">
-<input type="hidden" name="access_key" value="d598d685-a37e-4a1a-b116-27e1c5fc265f">
-<input type="hidden" name="from_name" value="Orincentscrap contact form">
+<form id="contact" action="https://formsubmit.co/algorithmsarchitecture@gmail.com" method="POST">
+<input type="hidden" name="_subject" value="Orincentscrap contact form">
 <label for="name">Name</label><input id="name" name="name" placeholder="Your name" autocomplete="name" required>
 <label for="email">Email</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
 <label for="subject">Subject</label><input id="subject" name="subject" placeholder="What's it about?" required>
 <label for="message">Message</label><textarea id="message" name="message" placeholder="Paste the link that won't download, or tell us what happened" required></textarea>
-<input class="trap" type="checkbox" name="botcheck" tabindex="-1" aria-hidden="true">
-<p id="note">By clicking Send, you agree to our <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a>. Messages are delivered by Web3Forms.</p>
+<input class="trap" name="_honey" autocomplete="off" tabindex="-1" aria-hidden="true">
+<p id="note">By clicking Send, you agree to our <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a>. Messages are delivered by FormSubmit.</p>
 <button type="submit" class="send" id="send"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10.5l7 3 3 7z M10 13.5L21 3"/></svg><span>Send Message</span></button>
 <p id="result" role="status"></p>
 </form>
@@ -97,9 +96,9 @@
     label.textContent = "Sending...";
     submitBtn.disabled = true;
     try {
-      const response = await fetch("https://api.web3forms.com/submit", { method: "POST", body: formData });
+      const response = await fetch("https://formsubmit.co/ajax/algorithmsarchitecture@gmail.com", { method: "POST", headers: { Accept: "application/json" }, body: formData });
       const data = await response.json();
-      if (response.ok) {
+      if (response.ok && String(data.success) === "true") {
         alert("Success! Your message has been sent.");
         form.reset();
       } else {
