@@ -10,6 +10,7 @@ const call = async (path, env = {}) => {
 const extract = (url, env) => call(`/api/extract?url=${encodeURIComponent(url)}`, env);
 const file = type => new Response("x", { status: 206, headers: { "content-type": type, "content-range": "bytes 0-0/2048" } });
 const mock = fn => { globalThis.fetch = async (u, init) => fn(new URL(u), init); };
+const pin = data => Response.json({ resource_response: { data } });
 
 test("Google Maps video link still works", async () => {
   mock(u => {
@@ -22,28 +23,47 @@ test("Google Maps video link still works", async () => {
   assert.deepEqual(body.media[0].versions.map(v => v.label), ["Original", "720p"]);
 });
 
-test("X video", async () => {
-  mock(u => u.hostname === "cdn.syndication.twimg.com"
-    ? Response.json({ mediaDetails: [{ type: "video", video_info: { variants: [{ content_type: "video/mp4", bitrate: 1, url: "https://video.twimg.com/a/vid/1280x720/a.mp4" }] } }] })
-    : file("video/mp4"));
+test("X video asks as Googlebot", async () => {
+  mock((u, init) => {
+    if (u.hostname !== "cdn.syndication.twimg.com") return file("video/mp4");
+    assert.equal(init.headers["User-Agent"], "Googlebot");
+    return Response.json({ mediaDetails: [{ type: "video", video_info: { variants: [{ content_type: "video/mp4", bitrate: 1, url: "https://video.twimg.com/a/vid/1280x720/a.mp4" }] } }] });
+  });
   const { body } = await extract("https://x.com/a/status/1234567890");
   assert.equal(body.media[0].versions[0].label, "720p");
 });
 
-test("Bluesky photo", async () => {
-  mock(u => {
-    if (u.pathname.endsWith("resolveHandle")) return Response.json({ did: "did:plc:abc" });
-    if (u.pathname.endsWith("getPostThread")) return Response.json({ thread: { post: { embed: { images: [{ fullsize: "https://cdn.bsky.app/img/f", thumb: "https://cdn.bsky.app/img/t" }] } } } });
-    return file("image/jpeg");
-  });
-  assert.equal((await extract("https://bsky.app/profile/a.bsky.social/post/xyz")).body.media[0].type, "photo");
+const bsky = embed => mock(u => {
+  if (u.pathname.endsWith("resolveHandle")) return Response.json({ did: "did:plc:abc" });
+  if (u.pathname.endsWith("getPostThread")) return Response.json({ thread: { post: { author: { did: "did:plc:abc" }, ...embed } } });
+  if (u.hostname === "plc.directory") return Response.json({ service: [{ type: "AtprotoPersonalDataServer", serviceEndpoint: "https://morel.us-east.host.bsky.network" }] });
+  return file("image/jpeg");
 });
 
-test("Pinterest and Streamable", async () => {
-  mock(u => u.hostname.endsWith("pinterest.com")
-    ? new Response('<meta property="og:image" content="https://i.pinimg.com/736x/a/b.jpg">')
-    : file("image/jpeg"));
-  assert.equal((await extract("https://www.pinterest.com/pin/1/")).body.media[0].versions[0].label, "Original");
+test("Bluesky photo and video", async () => {
+  bsky({ embed: { images: [{ fullsize: "https://cdn.bsky.app/img/f", thumb: "https://cdn.bsky.app/img/t" }] } });
+  assert.equal((await extract("https://bsky.app/profile/a.bsky.social/post/xyz")).body.media[0].type, "photo");
+  bsky({ embed: { cid: "bafy", playlist: "https://video.bsky.app/p.m3u8" }, record: { embed: { video: { size: 500000 } } } });
+  const v = (await extract("https://bsky.app/profile/a.bsky.social/post/xyz")).body.media[0].versions[0];
+  assert.match(v.url, /getBlob\?did=did%3Aplc%3Aabc&cid=bafy/);
+  assert.equal(v.bytes, 500000);
+});
+
+test("Pinterest photo, MP4 video and stream-only video", async () => {
+  const run = data => {
+    mock(u => u.pathname.startsWith("/resource/") ? pin(data)
+      : u.hostname.endsWith("pinterest.com") ? new Response("ok")
+      : file(u.pathname.endsWith(".mp4") ? "video/mp4" : "image/jpeg"));
+    return extract("https://www.pinterest.com/pin/1/");
+  };
+  assert.equal((await run({ images: { orig: { url: "https://i.pinimg.com/originals/a.jpg" } } })).body.media[0].type, "photo");
+  const mp4 = await run({ videos: { video_list: { V_720P: { url: "https://v1.pinimg.com/videos/mc/720p/a.mp4", height: 1280, width: 720 } } } });
+  assert.equal(mp4.body.media[0].versions[0].label, "720p");
+  const hls = await run({ story_pin_data: { pages: [{ blocks: [{ video: { video_list: { V_HLSV3: { url: "https://v1.pinimg.com/videos/iht/hls/a.m3u8" } } } }] }] } });
+  assert.equal(hls.body.media[0].type, "video");
+});
+
+test("Streamable", async () => {
   mock(u => u.hostname === "api.streamable.com"
     ? Response.json({ files: { mp4: { url: "https://cdn-cf-east.streamable.com/v.mp4", height: 720 } } })
     : file("video/mp4"));
