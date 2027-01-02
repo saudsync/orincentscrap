@@ -1,8 +1,17 @@
 import { getJson, probe } from "../http.js";
 
 const API = /^(public\.api\.bsky\.app|plc\.directory)$/;
-export const BLUESKY_MEDIA = /^(cdn\.bsky\.app|bsky\.social|[a-z0-9-]+\.[a-z-]+\.host\.bsky\.network)$/;
+export const BLUESKY_MEDIA = /^(cdn\.bsky\.app|bsky\.social|([a-z0-9-]+\.)+host\.bsky\.network)$/;
 const XRPC = "https://public.api.bsky.app/xrpc";
+
+// The video file lives on the author's own data server.
+async function dataServer(did) {
+  try {
+    const url = did.startsWith("did:web:") ? `https://${did.slice(8)}/.well-known/did.json` : `https://plc.directory/${did}`;
+    const doc = await getJson(url, did.startsWith("did:web:") ? new RegExp(`^${did.slice(8).replace(/\./g, "\\.")}$`) : API);
+    return doc.service?.find(s => s.type === "AtprotoPersonalDataServer")?.serviceEndpoint || "https://bsky.social";
+  } catch { return "https://bsky.social"; }
+}
 
 export async function bluesky(target) {
   const m = new URL(target).pathname.match(/^\/profile\/([^/]+)\/post\/([\w]+)/);
@@ -11,8 +20,18 @@ export async function bluesky(target) {
   if (!actor.startsWith("did:")) actor = (await getJson(`${XRPC}/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(actor)}`, API)).did;
   const uri = `at://${actor}/app.bsky.feed.post/${rkey}`;
   const { thread } = await getJson(`${XRPC}/app.bsky.feed.getPostThread?depth=0&parentHeight=0&uri=${encodeURIComponent(uri)}`, API);
-  let embed = thread?.post?.embed;
-  if (embed?.media) embed = embed.media; // quote post with attached media
+  const post = thread?.post;
+
+  // Media can be on the post itself, beside a quote, or inside the quoted post.
+  let embed = post?.embed?.media || post?.embed;
+  let record = post?.record?.embed?.media || post?.record?.embed;
+  let did = post?.author?.did || actor;
+  const quoted = post?.embed?.record;
+  if (!embed?.images && !embed?.playlist && quoted?.embeds?.[0]) {
+    embed = quoted.embeds[0].media || quoted.embeds[0];
+    record = quoted.value?.embed?.media || quoted.value?.embed;
+    did = quoted.author?.did;
+  }
 
   if (embed?.images) {
     const found = await Promise.all(embed.images.map(async i => {
@@ -21,11 +40,11 @@ export async function bluesky(target) {
     }));
     return found.filter(Boolean);
   }
-  if (embed?.cid && actor.startsWith("did:plc:")) {
-    const doc = await getJson(`https://plc.directory/${actor}`, API);
-    const pds = doc.service?.find(s => s.type === "AtprotoPersonalDataServer")?.serviceEndpoint;
-    const v = pds && await probe("Original", `${pds}/xrpc/com.atproto.sync.getBlob?did=${actor}&cid=${embed.cid}`, BLUESKY_MEDIA);
-    if (v) return [{ type: "video", preview: v.url, versions: [v] }];
-  }
-  return [];
+
+  const cid = embed?.cid || record?.video?.ref?.$link;
+  if (!cid || !did) return [];
+  // Built from the post's own data, so no trial request is needed.
+  const url = `${(await dataServer(did)).replace(/\/$/, "")}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(cid)}`;
+  const direct = !BLUESKY_MEDIA.test(new URL(url).hostname); // self-hosted servers: link to them directly
+  return [{ type: "video", preview: url, versions: [{ label: "Original", url, bytes: record?.video?.size || 0, direct, save: true }] }];
 }
