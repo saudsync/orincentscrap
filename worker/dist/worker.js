@@ -236,7 +236,8 @@ async function bluesky(target) {
   }
   if (embed?.images) {
     const found = await Promise.all(embed.images.map(async (i) => {
-      const v = await probe("Full size", i.fullsize, BLUESKY_MEDIA);
+      const jpg = `${i.fullsize.replace(/@\w+$/, "")}@jpeg`;
+      const v = await probe("Full size (JPG)", jpg, BLUESKY_MEDIA) || await probe("Full size", i.fullsize, BLUESKY_MEDIA);
       return v && { type: "photo", preview: i.thumb, versions: [v] };
     }));
     return found.filter(Boolean);
@@ -250,7 +251,7 @@ async function bluesky(target) {
 
 // worker/src/platforms/pinterest.js
 var PAGE = /^(pin\.it|api\.pinterest\.com|([a-z]{2,3}\.|www\.)?pinterest\.(com|co\.uk|ca|de|fr|in|com\.au|com\.mx))$/;
-var API3 = /^(www|widgets)\.pinterest\.com$/;
+var API3 = /^(widgets|www|[a-z]{2})\.pinterest\.com$/;
 var MEDIA2 = /^[a-z0-9-]+\.pinimg\.com$/;
 function videoFiles(pin) {
   const lists = [
@@ -275,12 +276,19 @@ async function photo(original, standard) {
   const found = (await Promise.all([probe("Original", original, MEDIA2), standard && probe("Standard", standard, MEDIA2)])).filter((v) => v?.type.startsWith("image/"));
   return found.length ? { type: "photo", preview: standard || original, versions: found } : null;
 }
-async function pinId(target) {
+async function readPage(target) {
   const { res, url } = await safeFetch(target, PAGE);
-  await res.body?.cancel();
+  const html = res.ok ? await res.text() : (await res.body?.cancel(), "");
   const id = new URL(url).pathname.match(/\/pin\/(?:[\w-]+--)?(\d+)/)?.[1];
   if (!id) throw new Error("Paste the link of one pin. Boards and profiles aren't supported.");
-  return id;
+  return { id, status: res.status, html };
+}
+var meta = (html, name) => html.match(new RegExp(`<meta[^>]+(?:property|name)="${name}"[^>]+content="([^"]+)"`))?.[1] ?? html.match(new RegExp(`<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="${name}"`))?.[1];
+function pageMedia(html) {
+  const text = html.replace(/\\u002[Ff]/g, "/").replace(/\\\//g, "/");
+  const declared = [text.match(/"contentUrl"\s*:\s*"([^"]+)"/)?.[1], meta(text, "og:video:secure_url"), meta(text, "og:video")].filter((u) => /^https:\/\/[a-z0-9-]+\.pinimg\.com\/.+\.(mp4|m3u8)/.test(u || ""));
+  const isVideo = declared.length > 0 || /"@type"\s*:\s*"VideoObject"/.test(text) || /^video/.test(meta(text, "og:type") || "");
+  return { isVideo, files: declared.map((url) => ({ url })), image: meta(text, "og:image") };
 }
 var SOURCES2 = [
   async (id) => {
@@ -304,24 +312,37 @@ async function lookups(id) {
   }));
 }
 async function pinterest(target) {
-  const found = await lookups(await pinId(target));
-  const pins = found.map((f) => f.pin).filter(Boolean);
-  if (!pins.length) throw new Error(`Pinterest didn't return this pin. ${found.map((f) => f.error).filter(Boolean).join(" ")}`);
-  let isVideo = false;
-  for (const pin of pins) {
-    const videos = videoFiles(pin);
-    if (!videos.length) continue;
-    isVideo = true;
-    const media = (await Promise.all(videos.map(video2))).filter(Boolean);
-    if (media.length) return media;
+  const { id, html } = await readPage(target);
+  const pins = (await lookups(id)).map((f) => f.pin).filter(Boolean);
+  const page = pageMedia(html);
+  const groups = [...pins.flatMap(videoFiles), page.files].filter((g) => g.length);
+  for (const group of groups) {
+    const found = await video2(group);
+    if (found) return [found];
   }
-  if (isVideo) throw new Error("This is a video pin, but no MP4 file could be fetched from Pinterest.");
-  const images = pins[0].images || {};
-  return [await photo(images.orig?.url || images["564x"]?.url.replace("/564x/", "/originals/"), images["736x"]?.url || images["564x"]?.url)].filter(Boolean);
+  if (groups.length || page.isVideo) throw new Error("This is a video pin, but no MP4 file could be fetched from Pinterest.");
+  const images = pins.find((p) => p.images)?.images || {};
+  const small = images["736x"]?.url || images["564x"]?.url;
+  const candidates = [
+    [images.orig?.url, small],
+    [page.image?.replace(/\/\d+x\d*\//, "/originals/"), page.image],
+    [small?.replace(/\/\d+x\d*\//, "/originals/"), small]
+  ];
+  for (const [original, standard] of candidates) {
+    if (!original && !standard) continue;
+    const found = await photo(original || standard, standard);
+    if (found) return [found];
+  }
+  return [];
 }
 async function pinterestDebug(target) {
-  const id = await pinId(target);
-  return { id, sources: (await lookups(id)).map((f) => f.error ? { error: f.error } : { found: Boolean(f.pin), videos: videoFiles(f.pin || {}).flat().map((v) => v.url) }) };
+  const { id, status, html } = await readPage(target);
+  const page = pageMedia(html);
+  return {
+    id,
+    page: { status, length: html.length, isVideo: page.isVideo, image: page.image || null, videos: page.files.map((f) => f.url) },
+    sources: (await lookups(id)).map((f) => f.error ? { error: f.error } : { found: Boolean(f.pin), images: Object.keys(f.pin?.images || {}), videos: videoFiles(f.pin || {}).flat().map((v) => v.url) })
+  };
 }
 
 // worker/src/platforms/streamable.js
@@ -354,7 +375,7 @@ var ROUTES = [
   [/^(www\.)?streamable\.com$/, streamable],
   [SERVER_HOSTS, server]
 ];
-var VERSION = "v5";
+var VERSION = "v6";
 var GOOGLE_PAGE = /^(maps\.app\.goo\.gl|goo\.gl|(www\.|maps\.)?google\.(com|co\.in)|consent\.google\.com)$/;
 var GOOGLE_MEDIA = /(^|\.)(googleusercontent\.com|ggpht\.com|googlevideo\.com)$/;
 var DOWNLOAD_HOSTS = [/^(video|pbs)\.twimg\.com$/, /^[a-z0-9-]+\.pinimg\.com$/, BLUESKY_MEDIA, STREAMABLE_MEDIA];
