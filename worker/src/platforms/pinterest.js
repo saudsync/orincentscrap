@@ -1,7 +1,8 @@
 import { safeFetch, getJson, probe } from "../http.js";
 
 const PAGE = /^(pin\.it|api\.pinterest\.com|([a-z]{2,3}\.|www\.)?pinterest\.(com|co\.uk|ca|de|fr|in|com\.au|com\.mx))$/;
-const API = /^(www|widgets)\.pinterest\.com$/;
+// The data address can redirect to a country site such as in.pinterest.com.
+const API = /^(widgets|www|[a-z]{2})\.pinterest\.com$/;
 const MEDIA = /^[a-z0-9-]+\.pinimg\.com$/;
 
 function videoFiles(pin) {
@@ -32,15 +33,28 @@ async function photo(original, standard) {
   return found.length ? { type: "photo", preview: standard || original, versions: found } : null;
 }
 
-async function pinId(target) {
+// The pin's public web page. Photo downloads relied on this and it needs no data service.
+async function readPage(target) {
   const { res, url } = await safeFetch(target, PAGE);
-  await res.body?.cancel();
+  const html = res.ok ? await res.text() : (await res.body?.cancel(), "");
   const id = new URL(url).pathname.match(/\/pin\/(?:[\w-]+--)?(\d+)/)?.[1];
   if (!id) throw new Error("Paste the link of one pin. Boards and profiles aren't supported.");
-  return id;
+  return { id, status: res.status, html };
 }
 
-// Two public sources. If one is blocked or lacks the video, the other may have it.
+const meta = (html, name) => html.match(new RegExp(`<meta[^>]+(?:property|name)="${name}"[^>]+content="([^"]+)"`))?.[1]
+  ?? html.match(new RegExp(`<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="${name}"`))?.[1];
+
+// Reads only the tags describing this pin. The wider page also holds related pins.
+export function pageMedia(html) {
+  const text = html.replace(/\\u002[Ff]/g, "/").replace(/\\\//g, "/");
+  const declared = [text.match(/"contentUrl"\s*:\s*"([^"]+)"/)?.[1], meta(text, "og:video:secure_url"), meta(text, "og:video")]
+    .filter(u => /^https:\/\/[a-z0-9-]+\.pinimg\.com\/.+\.(mp4|m3u8)/.test(u || ""));
+  const isVideo = declared.length > 0 || /"@type"\s*:\s*"VideoObject"/.test(text) || /^video/.test(meta(text, "og:type") || "");
+  return { isVideo, files: declared.map(url => ({ url })), image: meta(text, "og:image") };
+}
+
+// Two public data sources, tried alongside the page.
 const SOURCES = [
   async id => {
     const data = JSON.stringify({ options: { field_set_key: "unauth_react_main_pin", id } });
@@ -58,26 +72,40 @@ async function lookups(id) {
 }
 
 export async function pinterest(target) {
-  const found = await lookups(await pinId(target));
-  const pins = found.map(f => f.pin).filter(Boolean);
-  if (!pins.length) throw new Error(`Pinterest didn't return this pin. ${found.map(f => f.error).filter(Boolean).join(" ")}`);
+  const { id, html } = await readPage(target);
+  const pins = (await lookups(id)).map(f => f.pin).filter(Boolean);
+  const page = pageMedia(html);
 
-  let isVideo = false;
-  for (const pin of pins) {
-    const videos = videoFiles(pin);
-    if (!videos.length) continue;
-    isVideo = true;
-    const media = (await Promise.all(videos.map(video))).filter(Boolean);
-    if (media.length) return media;
+  const groups = [...pins.flatMap(videoFiles), page.files].filter(g => g.length);
+  for (const group of groups) {
+    const found = await video(group);
+    if (found) return [found];
   }
   // Never hand back just the cover picture for a video pin.
-  if (isVideo) throw new Error("This is a video pin, but no MP4 file could be fetched from Pinterest.");
-  const images = pins[0].images || {};
-  return [await photo(images.orig?.url || images["564x"]?.url.replace("/564x/", "/originals/"), images["736x"]?.url || images["564x"]?.url)].filter(Boolean);
+  if (groups.length || page.isVideo) throw new Error("This is a video pin, but no MP4 file could be fetched from Pinterest.");
+
+  const images = pins.find(p => p.images)?.images || {};
+  const small = images["736x"]?.url || images["564x"]?.url;
+  const candidates = [
+    [images.orig?.url, small],
+    [page.image?.replace(/\/\d+x\d*\//, "/originals/"), page.image],
+    [small?.replace(/\/\d+x\d*\//, "/originals/"), small],
+  ];
+  for (const [original, standard] of candidates) {
+    if (!original && !standard) continue;
+    const found = await photo(original || standard, standard);
+    if (found) return [found];
+  }
+  return [];
 }
 
 // Shows what Pinterest returned, for troubleshooting.
 export async function pinterestDebug(target) {
-  const id = await pinId(target);
-  return { id, sources: (await lookups(id)).map(f => f.error ? { error: f.error } : { found: Boolean(f.pin), videos: videoFiles(f.pin || {}).flat().map(v => v.url) }) };
+  const { id, status, html } = await readPage(target);
+  const page = pageMedia(html);
+  return {
+    id,
+    page: { status, length: html.length, isVideo: page.isVideo, image: page.image || null, videos: page.files.map(f => f.url) },
+    sources: (await lookups(id)).map(f => f.error ? { error: f.error } : { found: Boolean(f.pin), images: Object.keys(f.pin?.images || {}), videos: videoFiles(f.pin || {}).flat().map(v => v.url) }),
+  };
 }

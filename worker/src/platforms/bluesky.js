@@ -35,7 +35,9 @@ export async function bluesky(target) {
 
   if (embed?.images) {
     const found = await Promise.all(embed.images.map(async i => {
-      const v = await probe("Full size", i.fullsize, BLUESKY_MEDIA);
+      // "@jpeg" asks Bluesky's image server for JPG. Without it the file can arrive as WebP.
+      const jpg = `${i.fullsize.replace(/@\w+$/, "")}@jpeg`;
+      const v = await probe("Full size (JPG)", jpg, BLUESKY_MEDIA) || await probe("Full size", i.fullsize, BLUESKY_MEDIA);
       return v && { type: "photo", preview: i.thumb, versions: [v] };
     }));
     return found.filter(Boolean);
